@@ -13,7 +13,17 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 pip install -e .
+python scripts/download_models.py   # fetches models/face_landmarker.task (~4 MB)
 ```
+
+## Check the face ROIs
+
+```powershell
+python apps/view_roi.py                  # webcam; --camera 1 for another one
+python apps/view_roi.py --video clip.mp4
+```
+
+Keys: `q` quit · `m` show only the pixels that go into the RGB mean · `l` show all landmarks.
 
 ## Layout
 
