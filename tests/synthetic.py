@@ -19,6 +19,7 @@ def make_rgb_trace(
     drift: bool = True,
     flicker_hz: float | None = None,
     flicker_amp: float = 0.0,
+    jitter: float = 0.0,
     seed: int = 0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Build a ``(t, rgb)`` trace following the skin-reflection model used by POS and CHROM.
@@ -35,13 +36,19 @@ def make_rgb_trace(
         flicker_hz: Optional illumination flicker frequency. It modulates all channels
             equally, like a light source would.
         flicker_amp: Relative amplitude of that flicker.
+        jitter: Frame-interval jitter as a fraction of ``1/fs`` (for example, 0.3 means
+            each interval is uniform in ``[0.7, 1.3]/fs``), like a real webcam.
         seed: RNG seed.
 
     Returns:
         ``t`` with shape ``(N,)`` and ``rgb`` with shape ``(N, 3)``.
     """
     rng = np.random.default_rng(seed)
-    t = np.arange(int(round(duration_s * fs))) / fs
+    n = int(round(duration_s * fs))
+    if jitter > 0:
+        t = np.concatenate([[0.0], np.cumsum(rng.uniform(1 - jitter, 1 + jitter, n - 1) / fs)])
+    else:
+        t = np.arange(n) / fs
     f = bpm / 60.0
     # Pulse with a weaker 2nd harmonic, like a real PPG waveform.
     p = np.sin(2 * np.pi * f * t) + 0.25 * np.sin(4 * np.pi * f * t + 0.5)

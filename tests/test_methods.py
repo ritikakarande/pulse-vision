@@ -1,8 +1,4 @@
-"""Tests for rppg.methods.
-
-Milestone 3 covers structure and spectral behaviour. BPM-accuracy tests through the HR
-estimator come in milestone 4.
-"""
+"""Tests for rppg.methods: BPM accuracy through the full pipeline, plus structure and spectra."""
 
 from __future__ import annotations
 
@@ -10,10 +6,42 @@ import numpy as np
 import pytest
 
 from rppg.methods import METHODS, chrom, get_method, green, pos
+from rppg.pipeline import RPPGPipeline
 from rppg.signals import bandpass
 from tests.synthetic import make_rgb_trace
 
 FS = 30.0
+BPM_TOLERANCE = {"pos": 2.0, "chrom": 2.0, "green": 3.0}
+
+
+# ---------------------------------------------------------------- BPM accuracy (milestone 4)
+
+
+@pytest.mark.parametrize("name", sorted(METHODS))
+@pytest.mark.parametrize("bpm", [60, 75, 100, 140])
+def test_pipeline_recovers_known_bpm(name: str, bpm: float) -> None:
+    """Every 10 s window of a 30 s synthetic trace (with drift and noise) is within tolerance."""
+    t, rgb = make_rgb_trace(bpm, duration_s=30, seed=bpm)
+    series = RPPGPipeline(name).process(t, rgb)
+    assert len(series) == 21  # windows ending at 10, 11, ..., 30 s
+    assert np.all(np.abs(series.bpm - bpm) <= BPM_TOLERANCE[name]), series.bpm
+    assert np.all(np.abs(series.bpm_raw - bpm) <= BPM_TOLERANCE[name]), series.bpm_raw
+
+
+@pytest.mark.parametrize("name", ["pos", "chrom"])
+@pytest.mark.parametrize("bpm", [60, 75, 100, 140])
+def test_pipeline_webcam_like_conditions(name: str, bpm: float) -> None:
+    """Jittered frame times, short face dropouts and an in-band light flicker, all at once."""
+    t, rgb = make_rgb_trace(bpm, duration_s=30, jitter=0.3, flicker_hz=2.2, flicker_amp=0.006, seed=7)
+    rng = np.random.default_rng(bpm)
+    for start in rng.choice(len(t) - 10, size=4, replace=False):
+        rgb[start : start + 8] = np.nan  # ~0.27 s dropouts: bridged by interpolation
+    series = RPPGPipeline(name).process(t, rgb)
+    assert len(series) >= 20 and np.all(np.isfinite(series.bpm))
+    assert np.all(np.abs(series.bpm - bpm) <= BPM_TOLERANCE[name]), series.bpm
+
+
+# ---------------------------------------------------------------- structure and spectra
 
 
 def dominant_bpm(x: np.ndarray, fs: float = FS) -> float:
