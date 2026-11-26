@@ -38,6 +38,23 @@ are instant. Use `--force` to re-extract. Options: `--name`, `--out`, `--max-wid
 For best results: record 30–60 s, sit still, use even front lighting, and use the highest
 video quality your camera offers. Lossy compression strips the subtle colour changes rPPG relies on.
 
+## Live webcam demo
+
+```powershell
+python apps/live_demo.py                  # webcam 0
+python apps/live_demo.py --camera 1 --log results/live_hr.csv
+```
+
+Shows the camera with the skin ROIs, the heart rate with a signal-quality (SNR) bar, a one-minute HR
+trend, and the filtered pulse waveform. The first reading appears after 10 s of continuous face data
+(`--window`). After that it updates every second and reflects roughly the last 10 s, so it trails real
+changes by about 5 s.
+Keys: `q` quit · `m` switch method (POS/CHROM/green all run in parallel) · `r` restart · `o` toggle
+the ROI overlay · `s` save a screenshot. `--video clip.mp4` replays a file as if it were live.
+
+Tips: sit still about 50 cm from the camera, light your face evenly from the front (no window behind you), and
+compare against a pulse oximeter or smartwatch. Readings marked "Weak signal" are unreliable.
+
 ## Evaluation on UBFC-rPPG
 
 Get DATASET_2 from the [UBFC-rPPG page](https://sites.google.com/view/ybenezeth/ubfcrppg)
@@ -52,7 +69,7 @@ Ground-truth HR is computed from each subject's contact PPG with the same resamp
 10 s windows as the prediction. Writes `results/ubfc_summary.csv`, `ubfc_per_subject.csv`,
 `ubfc_windows.csv`, `ubfc_scatter.png`, `ubfc_bland_altman.png` and `results/ubfc/<subject>.png`.
 Options: `--subjects 1 3 4`, `--method`, `--window`, `--step`, `--min-snr`, `--timestamps gt|video`, `--force`.
-Face extraction runs at about 16 fps on a laptop CPU (≈1.5 min per subject), and traces are cached.
+The first pass over each subject took about 1.5 min here (mostly reading the 1.4 GB video from disk). Traces are then cached.
 
 If you use the dataset, cite Bobbia et al., "Unsupervised skin tissue segmentation for remote
 photoplethysmography", Pattern Recognition Letters, 2017.

@@ -78,8 +78,12 @@ def draw_overlay(
     show_landmarks: bool,
     dark_threshold: int,
     saturation_threshold: int,
+    show_panel: bool = True,
 ) -> np.ndarray:
-    """Return a copy of ``frame`` with ROIs, stats, and optional mask/landmarks drawn."""
+    """Return a copy of ``frame`` with ROIs, stats, and optional mask/landmarks drawn.
+
+    ``show_panel=False`` skips the stats/keys text panel (the live demo draws its own).
+    """
     out = frame.copy()
 
     if sample.polygons:
@@ -101,6 +105,9 @@ def draw_overlay(
     if show_landmarks and sample.landmarks_xy is not None:
         for x, y in sample.landmarks_xy.astype(int):
             cv2.circle(out, (x, y), 1, (200, 200, 200), -1)
+
+    if not show_panel:
+        return out
 
     # Text panel
     lines = [f"FPS {fps:5.1f}"]
