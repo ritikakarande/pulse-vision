@@ -25,6 +25,19 @@ python apps/view_roi.py --video clip.mp4
 
 Keys: `q` quit · `m` show only the pixels that go into the RGB mean · `l` show all landmarks.
 
+## Heart rate from a video file
+
+```powershell
+python apps/run_on_video.py --video clip.mp4 --method all --ref-bpm 72
+```
+
+Writes `results/hr_clip.csv` (time_s, bpm, bpm_raw, snr_db, method) and `results/hr_clip.png`.
+The face trace is cached in `results/cache/`, so re-runs with `--method`, `--window` or `--step`
+are instant. Use `--force` to re-extract. Options: `--name`, `--out`, `--max-width`, `--no-cache`.
+
+For best results: record 30–60 s, sit still, use even front lighting, and use the highest
+video quality your camera offers. Lossy compression strips the subtle colour changes rPPG relies on.
+
 ## Layout
 
 | Path | Purpose |
