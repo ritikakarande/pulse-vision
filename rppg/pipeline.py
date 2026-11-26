@@ -132,6 +132,14 @@ class RPPGPipeline:
 
     # ------------------------------------------------------------------ batch
 
+    def window_starts(self, n_samples: int) -> range:
+        """Start indices of the batch windows on a uniform grid of ``n_samples`` points.
+
+        Window ``k`` covers samples ``[start, start + window_len)`` and is timestamped at
+        its last sample. Evaluation uses this to put ground truth on the same windows.
+        """
+        return range(0, n_samples - self.window_len + 1, self.step_len)
+
     def process(self, t: np.ndarray, rgb: np.ndarray) -> HRSeries:
         """Run the pipeline over a whole trace.
 
@@ -152,7 +160,7 @@ class RPPGPipeline:
 
         smoother = HRSmoother(**self.smoother_kwargs)
         times, bpm, raw, snr = [], [], [], []
-        for start in range(0, tu.shape[0] - w + 1, self.step_len):
+        for start in self.window_starts(tu.shape[0]):
             end = start + w
             times.append(tu[end - 1])
             if not valid[start:end].all():

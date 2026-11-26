@@ -38,6 +38,25 @@ are instant. Use `--force` to re-extract. Options: `--name`, `--out`, `--max-wid
 For best results: record 30–60 s, sit still, use even front lighting, and use the highest
 video quality your camera offers. Lossy compression strips the subtle colour changes rPPG relies on.
 
+## Evaluation on UBFC-rPPG
+
+Get DATASET_2 from the [UBFC-rPPG page](https://sites.google.com/view/ybenezeth/ubfcrppg)
+(about 75 GB, so keep it outside OneDrive), laid out as
+`<root>/DATASET_2/subject<N>/{vid.avi, ground_truth.txt}`. Then:
+
+```powershell
+python -m eval.evaluate_ubfc --root C:\datasets\UBFC-rPPG
+```
+
+Ground-truth HR is computed from each subject's contact PPG with the same resampling, filters and
+10 s windows as the prediction. Writes `results/ubfc_summary.csv`, `ubfc_per_subject.csv`,
+`ubfc_windows.csv`, `ubfc_scatter.png`, `ubfc_bland_altman.png` and `results/ubfc/<subject>.png`.
+Options: `--subjects 1 3 4`, `--method`, `--window`, `--step`, `--min-snr`, `--timestamps gt|video`, `--force`.
+Face extraction runs at about 16 fps on a laptop CPU (≈1.5 min per subject), and traces are cached.
+
+If you use the dataset, cite Bobbia et al., "Unsupervised skin tissue segmentation for remote
+photoplethysmography", Pattern Recognition Letters, 2017.
+
 ## Layout
 
 | Path | Purpose |
@@ -48,4 +67,4 @@ video quality your camera offers. Lossy compression strips the subtle colour cha
 | `scripts/` | Model download helper |
 | `tests/` | pytest suite |
 | `data/`, `models/` | Local datasets and model files (gitignored) |
-| `results/` | Evaluation outputs (`results/cache/` gitignored) |
+| `results/` | Generated outputs (gitignored) |

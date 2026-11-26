@@ -15,7 +15,8 @@ data/*
 !data/.gitkeep
 models/*
 !models/.gitkeep
-results/cache/
+results/*
+!results/.gitkeep
 
 # OS / editor
 .DS_Store
