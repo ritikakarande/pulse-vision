@@ -21,9 +21,10 @@ import cv2
 import numpy as np
 
 from rppg.face_roi import DARK_THRESHOLD, ROI_LANDMARKS, SATURATION_THRESHOLD, FaceRoiExtractor
+from rppg.video_io import open_video
 
 #: Bump when extraction logic changes in a way that should invalidate old caches.
-TRACE_CACHE_VERSION = 1
+TRACE_CACHE_VERSION = 2  # v2: frames read via rppg.video_io (raw AVI reader)
 
 
 @dataclass
@@ -38,6 +39,7 @@ class RGBTrace:
         timestamp_source: ``"container"`` (per-frame presentation times) or
             ``"frame_index"`` (``i / fps``). See :func:`video_timestamps`.
         source: Path of the video this trace came from.
+        backend: Reader that decoded the frames (see :func:`rppg.video_io.open_video`).
     """
 
     t: np.ndarray
@@ -46,6 +48,7 @@ class RGBTrace:
     fps: float
     timestamp_source: str
     source: str
+    backend: str = "unknown"
 
     @property
     def face_ratio(self) -> float:
@@ -118,13 +121,9 @@ def extract_trace(
         FileNotFoundError / RuntimeError: If the video is missing or can't be decoded.
     """
     path = Path(video_path)
-    if not path.is_file():
-        raise FileNotFoundError(f"video not found: {path}")
-    cap = cv2.VideoCapture(str(path))
-    if not cap.isOpened():
-        raise RuntimeError(f"OpenCV could not open video: {path}")
-    fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
-    n_total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    reader = open_video(path)  # raises FileNotFoundError / RuntimeError
+    fps = float(reader.fps)
+    n_total = int(reader.frame_count)
 
     frames_rgb: list[np.ndarray] = []
     n_px: list[int] = []
@@ -135,11 +134,8 @@ def extract_trace(
     nominal_dt = 1.0 / fps if 1.0 <= fps <= 240.0 else 1.0 / 30.0
     try:
         i = 0
-        while True:
-            ok, frame = cap.read()
-            if not ok:
-                break
-            pos_msec.append(float(cap.get(cv2.CAP_PROP_POS_MSEC)))
+        for frame, pos in reader:
+            pos_msec.append(pos)
             if max_width and frame.shape[1] > max_width:
                 scale = max_width / frame.shape[1]
                 frame = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
@@ -155,7 +151,7 @@ def extract_trace(
                     el = time.perf_counter() - t_start
                     print(f"  {path.name}: {pct:3d}% ({i}/{n_total} frames, {i / el:.0f} fps)", file=sys.stderr)
     finally:
-        cap.release()
+        reader.close()
         if own:
             ex.close()
 
@@ -163,7 +159,7 @@ def extract_trace(
         raise RuntimeError(f"no frames could be decoded from {path}")
     t, ts_source = video_timestamps(np.array(pos_msec), fps)
     return RGBTrace(t=t, rgb=np.array(frames_rgb), n_pixels=np.array(n_px), fps=fps,
-                    timestamp_source=ts_source, source=str(path))
+                    timestamp_source=ts_source, source=str(path), backend=reader.backend)
 
 
 def load_or_extract_trace(
@@ -199,7 +195,8 @@ def load_or_extract_trace(
             with np.load(cache, allow_pickle=False) as z:
                 if json.loads(str(z["meta"])) == meta:
                     return RGBTrace(t=z["t"], rgb=z["rgb"], n_pixels=z["n_pixels"], fps=float(z["fps"]),
-                                    timestamp_source=str(z["timestamp_source"]), source=str(z["source"])), True
+                                    timestamp_source=str(z["timestamp_source"]), source=str(z["source"]),
+                                    backend=str(z["backend"])), True
         except (OSError, KeyError, ValueError):
             pass  # unreadable or outdated cache: rebuild it
 
@@ -207,7 +204,7 @@ def load_or_extract_trace(
     cache.parent.mkdir(parents=True, exist_ok=True)
     tmp = cache.with_name(cache.stem + ".tmp.npz")
     np.savez_compressed(tmp, t=trace.t, rgb=trace.rgb, n_pixels=trace.n_pixels, fps=trace.fps,
-                        timestamp_source=trace.timestamp_source, source=trace.source,
+                        timestamp_source=trace.timestamp_source, source=trace.source, backend=trace.backend,
                         meta=json.dumps(meta, sort_keys=True))
     tmp.replace(cache)
     return trace, False

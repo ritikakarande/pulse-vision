@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(f"{'Loaded cached' if cached else 'Extracted'} trace: {len(trace.t)} frames, {trace.duration_s:.1f} s, "
           f"nominal {trace.fps:.2f} fps, face in {100 * trace.face_ratio:.0f}% of frames "
-          f"(timestamps: {trace.timestamp_source})")
+          f"(timestamps: {trace.timestamp_source}, reader: {trace.backend})")
 
     methods = sorted(METHODS) if args.method == "all" else [args.method]
     results: dict[str, HRSeries] = {}

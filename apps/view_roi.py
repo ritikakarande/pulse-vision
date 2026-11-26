@@ -15,11 +15,13 @@ import argparse
 import sys
 import time
 from collections import deque
+from typing import Callable, Iterator
 
 import cv2
 import numpy as np
 
 from rppg.face_roi import DEFAULT_MODEL_PATH, FaceRoiExtractor, RoiSample, roi_mask
+from rppg.video_io import open_video
 
 # BGR colors per ROI
 ROI_COLORS: dict[str, tuple[int, int, int]] = {
@@ -30,20 +32,42 @@ ROI_COLORS: dict[str, tuple[int, int, int]] = {
 WINDOW = "pulse-vision: ROI viewer"
 
 
-def open_source(video: str | None, camera: int) -> tuple[cv2.VideoCapture, bool]:
-    """Open a video file or a webcam. Returns ``(capture, is_live)``."""
+def frame_source(video: str | None, camera: int) -> tuple[Iterator[tuple[np.ndarray, float]], bool, Callable[[], None]]:
+    """Open a video file or a webcam.
+
+    Returns ``(frames, is_live, close)``, where ``frames`` yields ``(frame_bgr, t_seconds)``.
+    Files go through :func:`rppg.video_io.open_video`, so uncompressed AVIs (UBFC) are read
+    without OpenCV's FFmpeg backend, which crashes on them.
+    """
     if video:
-        cap = cv2.VideoCapture(video)
-        if not cap.isOpened():
-            sys.exit(f"Could not open video: {video}")
-        return cap, False
+        try:
+            reader = open_video(video)
+        except (FileNotFoundError, RuntimeError) as e:
+            sys.exit(f"Could not open video: {e}")
+        fps = reader.fps if 1.0 <= reader.fps <= 240.0 else 30.0
+
+        def file_frames() -> Iterator[tuple[np.ndarray, float]]:
+            for i, (frame, _) in enumerate(reader):
+                yield frame, i / fps
+
+        return file_frames(), False, reader.close
+
     backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
     cap = cv2.VideoCapture(camera, backend)
     if not cap.isOpened():
         sys.exit(f"Could not open camera {camera}. Try --camera 1, or close other apps using it.")
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-    return cap, True
+    t0 = time.perf_counter()
+
+    def live_frames() -> Iterator[tuple[np.ndarray, float]]:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                return
+            yield frame, time.perf_counter() - t0
+
+    return live_frames(), True, cap.release
 
 
 def draw_overlay(
@@ -103,21 +127,15 @@ def main() -> int:
     parser.add_argument("--headless", action="store_true", help="no window; print stats (for testing)")
     args = parser.parse_args()
 
-    cap, is_live = open_source(args.video, args.camera)
-    file_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    frames, is_live, close_source = frame_source(args.video, args.camera)
     mirror = is_live and not args.no_mirror
     show_mask = show_landmarks = False
     frame_times: deque[float] = deque(maxlen=30)
-    t0 = time.perf_counter()
     n_frames = n_faces = 0
 
     with FaceRoiExtractor(model_path=args.model) as extractor:
-        while True:
-            ok, frame = cap.read()
-            if not ok:
-                break
-            # Webcam: wall-clock time. File: time from the frame index (decoding speed doesn't matter).
-            t = time.perf_counter() - t0 if is_live else n_frames / file_fps
+        # Webcam: wall-clock time. File: time from the frame index (decoding speed doesn't matter).
+        for frame, t in frames:
             if mirror:
                 frame = cv2.flip(frame, 1)  # flipping before processing keeps overlays aligned
 
@@ -146,7 +164,7 @@ def main() -> int:
             if args.max_frames and n_frames >= args.max_frames:
                 break
 
-    cap.release()
+    close_source()
     cv2.destroyAllWindows()
     print(f"Processed {n_frames} frames, face found in {n_faces} ({100 * n_faces / max(n_frames, 1):.0f}%).")
     return 0
