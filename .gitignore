@@ -18,6 +18,15 @@ models/*
 results/*
 !results/.gitkeep
 
+# Secrets / tooling caches
+.env
+.envrc
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints
+
 # OS / editor
 .DS_Store
 Thumbs.db
