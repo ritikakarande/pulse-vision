@@ -7,7 +7,8 @@ Usage (from the repo root, venv active)::
     python -m eval.evaluate_ubfc --window 8 --step 0.5          # root from $UBFC_ROOT
 
 For every subject, the face-ROI RGB trace is extracted once and cached
-(``<out>/cache/ubfc_subject<N>.npz``), then every method runs on it. Ground-truth HR comes
+(``--cache-dir``, default ``results/cache/ubfc_subject<N>.npz``, independent of ``--out``),
+then every method runs on it. Ground-truth HR comes
 from the subject's PPG through the same windows and filters (see :func:`eval.ubfc.reference_hr`).
 
 By default both the video trace and the PPG use the per-frame timestamps from
@@ -216,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timestamps", choices=["gt", "video"], default="gt",
                         help="frame times from ground_truth.txt (default) or from the AVI's frame rate")
     parser.add_argument("--out", default="results", help="output directory (default: results)")
+    parser.add_argument("--cache-dir", default="results/cache",
+                        help="RGB trace cache, shared by all --out folders (default: results/cache)")
     parser.add_argument("--max-width", type=int, default=1280, help="downscale wider frames (0 = full res)")
     parser.add_argument("--force", action="store_true", help="re-extract traces even if cached")
     parser.add_argument("--no-plots", action="store_true", help="skip all figures")
@@ -238,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     plot_data = {}
     for k, sub in enumerate(subjects, 1):
         try:
-            r, preds, ref, face = evaluate_subject(sub, methods, pipe_kwargs, out / "cache", args.timestamps,
+            r, preds, ref, face = evaluate_subject(sub, methods, pipe_kwargs, Path(args.cache_dir), args.timestamps,
                                                    args.max_width or None, args.force)
         except (OSError, ValueError, RuntimeError) as e:
             print(f"[{k}/{len(subjects)}] {sub.name}: skipped ({e})", file=sys.stderr)

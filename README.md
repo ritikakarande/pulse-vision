@@ -68,8 +68,10 @@ python -m eval.evaluate_ubfc --root C:\datasets\UBFC-rPPG
 Ground-truth HR is computed from each subject's contact PPG with the same resampling, filters and
 10 s windows as the prediction. Writes `results/ubfc_summary.csv`, `ubfc_per_subject.csv`,
 `ubfc_windows.csv`, `ubfc_scatter.png`, `ubfc_bland_altman.png` and `results/ubfc/<subject>.png`.
-Options: `--subjects 1 3 4`, `--method`, `--window`, `--step`, `--min-snr`, `--timestamps gt|video`, `--force`.
-The first pass over each subject took about 1.5 min here (mostly reading the 1.4 GB video from disk). Traces are then cached.
+Options: `--subjects 1 3 4`, `--method`, `--window`, `--step`, `--min-snr`, `--timestamps gt|video`, `--out`,
+`--cache-dir`, `--force`. The first pass over each subject took about 1.5 min here (mostly reading the 1.4 GB video
+from disk). Traces are then cached in `results/cache/` (shared by every `--out` folder), and a full 42-subject re-run
+takes about 2 min.
 
 If you use the dataset, cite Bobbia et al., "Unsupervised skin tissue segmentation for remote
 photoplethysmography", Pattern Recognition Letters, 2017.
