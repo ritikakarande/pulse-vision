@@ -41,7 +41,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from eval.metrics import HRMetrics, compute_metrics  # noqa: E402
+from eval.metrics import compute_metrics  # noqa: E402
 from eval.ubfc import UBFCSubject, find_subjects, load_ground_truth, match_windows, reference_hr  # noqa: E402
 from rppg.methods import METHODS  # noqa: E402
 from rppg.pipeline import HRSeries, RPPGPipeline  # noqa: E402
@@ -180,7 +180,7 @@ def plot_scatter_and_ba(out: Path, rows: list[dict], summary: list[dict], method
     for fig, name in ((fig_s, "ubfc_scatter.png"), (fig_b, "ubfc_bland_altman.png")):
         fig.suptitle(f"UBFC-rPPG, {n_sub} subjects, one point per window", fontsize=10)
         fig.tight_layout()
-        fig.savefig(out / name, dpi=110)
+        fig.savefig(out / name, dpi=110, bbox_inches="tight")  # keeps axis labels under the suptitle
         plt.close(fig)
 
 
@@ -229,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     except FileNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    methods = sorted(METHODS) if args.method == "all" else [args.method]
+    methods = list(METHODS) if args.method == "all" else [args.method]  # pos, chrom, green
     pipe_kwargs: dict = dict(window_s=args.window, step_s=args.step)
     if args.min_snr is not None:
         pipe_kwargs["smoother_kwargs"] = {"min_snr_db": args.min_snr}
