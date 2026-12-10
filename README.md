@@ -1,5 +1,7 @@
 # pulse-vision
 
+[![CI](https://github.com/ritikakarande/pulse-vision/actions/workflows/ci.yml/badge.svg)](https://github.com/ritikakarande/pulse-vision/actions/workflows/ci.yml)
+
 **Heart rate from an ordinary camera, without touching the person.** pulse-vision tracks the face in a webcam
 stream or video file, follows tiny colour changes in the skin caused by blood flow, and turns them into beats per
 minute. This technique is called remote photoplethysmography (rPPG).
@@ -177,6 +179,9 @@ python -m pytest
 134 tests, about 10 s. They use synthetic signals with lighting drift, flicker and sensor noise, and hand-built AVI
 files. The UBFC data is not needed. Five tests that need the face model are skipped until
 `scripts/download_models.py` has been run.
+
+GitHub Actions runs the full suite, including those five tests, on Windows and Ubuntu for every push to `main` and
+every pull request (`.github/workflows/ci.yml`).
 
 ## Design notes
 
